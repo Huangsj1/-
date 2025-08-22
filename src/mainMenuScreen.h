@@ -1,0 +1,32 @@
+#ifndef MAIN_MENU_SCREEN_H
+#define MAIN_MENU_SCREEN_H
+
+#include "config.h"
+
+#define BLOCK_HEIGHT_INTERVAL (DIGITAL_HEIGHT)
+
+#define BLOCK1_X_START (DIGITAL_WIDTH)
+#define BLOCK1_Y_START 5
+#define BLOCK1_WIDTH (BOARD_WIDTH - 2 * BLOCK1_X_START)
+#define BLOCK1_HEIGHT ((3 + 2) * DIGITAL_HEIGHT)
+#define MAX_VISIBLE_CURVE_ITEMS 3 // 曲线类型板块的最大选项数
+
+#define BLOCK2_X_START (5 * DIGITAL_WIDTH)
+#define BLOCK2_Y_START (BLOCK1_Y_START + BLOCK1_HEIGHT + BLOCK_HEIGHT_INTERVAL)
+#define BLOCK2_WIDTH (BOARD_WIDTH - 2 * BLOCK2_X_START)
+#define BLOCK2_HEIGHT (DIGITAL_HEIGHT / 2 * 7)
+
+#define BLOCK3_X_START (7 * DIGITAL_WIDTH)
+#define BLOCK3_Y_START (BLOCK2_Y_START + BLOCK2_HEIGHT + BLOCK_HEIGHT_INTERVAL)
+#define BLOCK3_WIDTH (BOARD_WIDTH - 2 * BLOCK3_X_START)
+#define BLOCK3_HEIGHT (3 * DIGITAL_HEIGHT)
+
+#define ROUND_RECT_RADIUS 3
+
+// --- 函数声明 ---
+void setupMainMenuScreen();
+void drawMenu();
+void drawArrowIndicators();
+void handleMainMenuScreenButton(int buttonValue);
+
+#endif
