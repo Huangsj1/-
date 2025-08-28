@@ -12,7 +12,7 @@ unsigned long lastSampleTime = 0; // 上次采样的时间，这是一个全局�
 void initDrawCurveGraph() {
   // 重置所有全局变量
   lastSampleTime = 0; // 重置上次采样时间
-  for (int channel = 0; channel < MAX_CHANNELS; channel++) {
+  for (int channel = 0; channel < currentSensorConfig.sensorCnt; channel++) {
     currentPoints[channel] = 0; // 重置当前点数
     currentPointIdx[channel] = 0; // 重置当前点索引
     firstEleTimeOffset[channel] = 0; // 重置第一个元素的时间偏移量
@@ -28,7 +28,7 @@ void initDrawCurveGraph() {
   if (currentDrawingMode == LOCAL_CURVE_MODE) {
     // 获取电位器的值作为采样间隔，应用到所有通道
     unsigned long newSampleInterval = getSampleInterval();
-    for (int channel = 0; channel < MAX_CHANNELS; channel++) {
+    for (int channel = 0; channel < currentSensorConfig.sensorCnt; channel++) {
       sampleIntervalMs[channel] = newSampleInterval;
     }
   }
@@ -56,7 +56,7 @@ void changeSampleInterval() {
     unsigned long newSampleInterval = getSampleInterval(); // 获取新的采样间隔
     if (oldSampleIntervalMs != newSampleInterval) {
       // 应用到所有通道
-      for (int channel = 0; channel < MAX_CHANNELS; channel++) {
+      for (int channel = 0; channel < currentSensorConfig.sensorCnt; channel++) {
         sampleIntervalMs[channel] = newSampleInterval;
       }
 
@@ -84,25 +84,20 @@ void samplePointAndDrawing() {
     // --- 模拟传感器输入 (用一个模拟数组来代替真实A0读取) ---
     // 你可以在这里替换为 float sensorValue = analogRead(A0);
     // 这里我们使用一个简单的正弦波模拟数据，模拟值在 0 到 1023 之间
-    float simulatedValue = 512.0 + 512.0 * sin((float)currentTime / 2000.0);
-    float simulatedValue2 = 512.0 + 512.0 * cos((float)currentTime / 2000.0);
+    // float simulatedValue = 512.0 + 512.0 * sin((float)currentTime / 2000.0);
+    // float simulatedValue2 = 512.0 + 512.0 * cos((float)currentTime / 2000.0);
 
-    // 真实使用的是用使用下面的代码来读取传感器值
-    // float simulatedValue = analogRead(sensorPin); // 读取传感器引脚
-
-    // 映射到实际输入范围
-    simulatedValue = mapValue(simulatedValue, analogInputMin, analogInputMax, sensorInputMin, sensorInputMax);
-    simulatedValue2 = mapValue(simulatedValue2, analogInputMin, analogInputMax, sensorInputMin, sensorInputMax);
-
-    // --- 添加传感器值到数组 ---
-    bool isNotFull;
-    if (currentDrawingMode == FULL_CURVE_MODE) {
-      // 所有曲线的isNotFull都是一样的，所以保留一个即可
-      isNotFull = addSensorValueFullCurve(0, simulatedValue);
-      addSensorValueFullCurve(1, simulatedValue2); // 添加第二个模拟值
-    } else if (currentDrawingMode == LOCAL_CURVE_MODE) {
-      isNotFull = addSensorValueLocalCurve(0, simulatedValue);
-      addSensorValueLocalCurve(1, simulatedValue2); // 添加第二个模拟值
+    bool isNotFull = true; // 标记数组是否未满
+    for (int i = 0; i < currentSensorConfig.sensorCnt && i < currentSensorConfig.sensorCnt; i++) {
+      float simulatedValue = analogRead(currentSensorConfig.sensorPin[i]); // 读取传感器引脚
+      // 映射到实际输入范围
+      simulatedValue = mapValue(simulatedValue, currentSensorConfig.analogInputMin, currentSensorConfig.analogInputMax, currentSensorConfig.sensorInputMin, currentSensorConfig.sensorInputMax);
+      // 添加传感器值到数组
+      if (currentDrawingMode == FULL_CURVE_MODE) {
+        isNotFull = addSensorValueFullCurve(i, simulatedValue);
+      } else if (currentDrawingMode == LOCAL_CURVE_MODE) {
+        isNotFull = addSensorValueLocalCurve(i, simulatedValue);
+      }
     }
 
     // 绘制更新

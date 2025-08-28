@@ -1,6 +1,7 @@
 #include "data_handler.h"
 #include "config.h" // 包含宏定义
 #include <TFT_eSPI.h> // 包含 TFT_eSPI 库
+#include "drawing.h"
 
 // 定义全局变量
 float sensorValues[MAX_CHANNELS][MAX_POINTS]; // 存储传感器值的数组
@@ -89,7 +90,7 @@ void updateIntervalInArray(unsigned long oldInterval, unsigned long newInterval)
   // 1.如果时间间隔增大，数组点数量按照比例缩减
   if (newInterval > oldInterval) {
     int sampleIntervalRatio = newInterval / oldInterval; // 计算采样间隔的比例
-    for (int channel = 0; channel < MAX_CHANNELS; channel++) {
+    for (int channel = 0; channel < currentSensorConfig.sensorCnt; channel++) {
       int newPointCount = (currentPoints[channel] + sampleIntervalRatio - 1) / sampleIntervalRatio; // 计算新的点数量（向上取整）
       // 如果数组未满（顺序数组）
       if (currentPoints[channel] < MAX_POINTS) {
@@ -116,7 +117,7 @@ void updateIntervalInArray(unsigned long oldInterval, unsigned long newInterval)
     }
     
   } else {
-    for (int channel = 0; channel < MAX_CHANNELS; channel++) {
+    for (int channel = 0; channel < currentSensorConfig.sensorCnt; channel++) {
       // 2.如果时间间隔减小，只保留最后一个点
       sensorValues[channel][0] = sensorValues[channel][(currentPointIdx[channel] - 1 + MAX_POINTS) % MAX_POINTS]; // 保留最后一个点
       currentPoints[channel] = 1; // 重置点数为1

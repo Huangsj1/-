@@ -7,15 +7,23 @@
 // 声明TFT_eSPI对象，在drawing.cpp中定义
 extern TFT_eSPI tft;
 
-// --- 传感器的输入范围 和 绘图的数据范围 ---
-extern int analogInputMax;
-extern int analogInputMin;
-extern float sensorInputMax; 
-extern float sensorInputMin; 
-extern unsigned int sensorPin; 
+// --- 传感器配置结构体 ---
+struct SensorConfig {
+  const char* sensorName;        // 传感器名称
+  int analogInputMin;            // 模拟输入最小值
+  int analogInputMax;            // 模拟输入最大值
+  float sensorInputMin;          // 传感器输入最小值  
+  float sensorInputMax;          // 传感器输入最大值
+  int sensorCnt;                 // 使用的引脚数量
+  unsigned int sensorPin[MAX_CHANNELS]; // 传感器引脚数组
+  unsigned int sensorPrecision;  // 传感器精度
+};
+
+// --- 当前传感器配置 ---
+extern SensorConfig currentSensorConfig; 
 
 // --- 设置当前绘制的传感器信息 ---
-void setSensorInfo(const char* name, float inputMin, float inputMax, float sensorMin, float sensorMax, unsigned int pin);
+void setSensorInfo(const char* name, float inputMin, float inputMax, float sensorMin, float sensorMax, int sensorCnt, unsigned int pins[], unsigned int precision);
 
 // --- Main Drawing Function ---
 void renderGraph(bool isFullPoints); // 根据当前绘图模式绘制曲线

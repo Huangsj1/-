@@ -33,7 +33,7 @@
 
 
 // --- 曲线绘制配置 ---
-#define MAX_CHANNELS  2   // 最多同时2条曲线
+#define MAX_CHANNELS  4   // 最多同时4条曲线
 #define MAX_POINTS 40 // 曲线绘制的最大点数（数组大小）
 #define SAMPLE_INTERVAL_MS 100 // 默认采样间隔（毫秒）
 

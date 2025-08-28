@@ -13,15 +13,18 @@ struct CurveConfig {
   int analogInputMax;
   int sensorInputMin;
   int sensorInputMax;
-  int inputPin;
+  int sensorCnt; // 传感器数量
+  unsigned int sensorPins[MAX_CHANNELS]; // 传感器引脚数组
+  unsigned int sensorPrecision; // 传感器数据精度
 };
 
 // --- 硬编码的曲线配置数据 ---
 const CurveConfig allCurveConfigs[] = {
-  {"Sensor1: PH", 0, 1023, 0, 14, 2},
-  {"Sensor2: Light", 100, 900, 0, 500, 3},
-  {"Sensor3: Humidity", 200, 800, 0, 100, 4},
-  {"Sensor4: Pressure", 50, 950, 0, 1000, 5}
+  {"Sensor1: Light", 0, 1023, 0, 1023, 2, {2, 3}, 1},
+  {"Sensor2: PH", 0, 1023, 0, 14, 2, {4, 5}, 1},
+  {"Sensor3: Temp", 0, 1023, 0, 1023, 1, {2}, 1},
+  {"Sensor4: Ele", 0, 1023, 0, 1023, 2, {4, 5}, 1},
+  {"Sensor5: Orp", 0, 1023, 0, 1023, 2, {2, 3}, 1},
   // 你可以在这里添加更多曲线配置
 };
 const int sensorNameBias = 8; // 偏移量，用于显示传感器名称的起始位置
@@ -254,7 +257,9 @@ void handleMainMenuScreenButton(int buttonValue) {
         allCurveConfigs[currentCurveTypeSelection].analogInputMax, // 模拟输入最大值
         allCurveConfigs[currentCurveTypeSelection].sensorInputMin, // 传感器输入最小值
         allCurveConfigs[currentCurveTypeSelection].sensorInputMax, // 传感器输入最大值
-        allCurveConfigs[currentCurveTypeSelection].inputPin // 传感器引脚
+        allCurveConfigs[currentCurveTypeSelection].sensorCnt, // 传感器数量
+        (unsigned int*)allCurveConfigs[currentCurveTypeSelection].sensorPins, // 传感器引脚数组
+        allCurveConfigs[currentCurveTypeSelection].sensorPrecision // 传感器数据精度
       );
 
       // 2.设置曲线绘制方式

@@ -5,18 +5,17 @@
 // 定义TFT_eSPI对象
 TFT_eSPI tft; // 定义全局tft对象
 
-// --- 模拟输入范围（0～1023） ---
-int analogInputMax = Y_SCALE_MAX; // 模拟输入的最大值
-int analogInputMin = Y_SCALE_MIN; // 模拟输入的最小值
-
-// --- 实际输入值的范围（需要将模拟输入范围 映射到 实际输入范围） ---
-// 例如：将模拟输入范围 0～1023 映射到 实际输入范围 0～14
-float sensorInputMax = Y_AXIS_MAX;
-float sensorInputMin = Y_AXIS_MIN;
-
-const char* sensorName = DEFAULT_SENSOR_NAME; // 传感器名称，默认为 "Sensor"
-
-unsigned int sensorPin = DEFAULT_SENSOR_PIN; // 传感器引脚，默认为 A2
+// --- 当前传感器配置 ---
+SensorConfig currentSensorConfig = {
+  DEFAULT_SENSOR_NAME,
+  Y_SCALE_MIN,
+  Y_SCALE_MAX, 
+  Y_AXIS_MIN,
+  Y_AXIS_MAX,
+  1,
+  {DEFAULT_SENSOR_PIN, 0},
+  SENSOR_VALUE_DIGITS
+};
 
 /**
  * @brief 设置传感器信息，包括名称、输入范围、实际数据范围 和 引脚
@@ -25,15 +24,23 @@ unsigned int sensorPin = DEFAULT_SENSOR_PIN; // 传感器引脚，默认为 A2
  * @param inputMax 模拟输入的最大值
  * @param sensorMin 实际数据的最小值
  * @param sensorMax 实际数据的最大值
- * @param pin 传感器引脚
+ * @param sensorCnt 使用的引脚数量
+ * @param pins 传感器引脚数组
+ * @param precision 传感器数据精度
  */
-void setSensorInfo(const char* name, float inputMin, float inputMax, float sensorMin, float sensorMax, unsigned int pin) {
-  sensorName = name;
-  sensorInputMin = sensorMin;
-  sensorInputMax = sensorMax;
-  analogInputMin = inputMin;
-  analogInputMax = inputMax;
-  sensorPin = pin;
+void setSensorInfo(const char* name, float inputMin, float inputMax, float sensorMin, float sensorMax, int sensorCnt, unsigned int pins[], unsigned int precision) {
+  currentSensorConfig.sensorName = name;
+  currentSensorConfig.sensorInputMin = sensorMin;
+  currentSensorConfig.sensorInputMax = sensorMax;
+  currentSensorConfig.analogInputMin = inputMin;
+  currentSensorConfig.analogInputMax = inputMax;
+  currentSensorConfig.sensorPrecision = precision;
+  currentSensorConfig.sensorCnt = sensorCnt;
+  
+  // 复制引脚数组
+  for (int i = 0; i < sensorCnt; i++) {
+    currentSensorConfig.sensorPin[i] = pins[i];
+  }
 }
 
 /**
@@ -96,7 +103,7 @@ void drawGraphFrame() {
   tft.setTextSize(1);
   tft.setTextColor(TFT_WHITE);
   tft.setCursor(GRAPH_SENSOR_X, GRAPH_SENSOR_Y);
-  tft.print(sensorName); // 绘制传感器名称
+  tft.print(currentSensorConfig.sensorName); // 绘制传感器名称
   // 绘制横轴属性time
   tft.setCursor(GRAPH_TIME_X, GRAPH_TIME_Y);
   tft.print("T:s");
@@ -169,7 +176,7 @@ void drawYAxisTicks() {
       yLabel -= DIGITAL_HEIGHT / 2; // 其他刻度线向上偏移半个数字高度
     }
     tft.setCursor(xLabel, yLabel); // 设置文本位置
-    float value = mapValue(i, 0, Y_AXIS_TICK_COUNT - 1, sensorInputMin, sensorInputMax); // 映射到实际输入范围
+    float value = mapValue(i, 0, Y_AXIS_TICK_COUNT - 1, currentSensorConfig.sensorInputMin, currentSensorConfig.sensorInputMax); // 映射到实际输入范围
     if (value >= 100) {
       tft.print(int(value)); // 如果值大于等于100，直接打印整数
     } else {
@@ -186,7 +193,7 @@ void drawYAxisTicks() {
  * @brief 绘制当前数组内所有元素，相邻两个元素绘制线段
  */
 void drawAllCurves() {
-  for (int channel = 0; channel < MAX_CHANNELS; channel++) {
+  for (int channel = 0; channel < currentSensorConfig.sensorCnt; channel++) {
     if (currentPoints[channel] < 2) return; // 至少需要两个点才能绘制线段
 
     int prevX, prevY;
@@ -195,14 +202,14 @@ void drawAllCurves() {
     // 绘制第一个点
     prevX = GRAPH_X;
     curSensorValue = getSensorValue(channel, 0);
-    prevY = GRAPH_Y + GRAPH_HEIGHT - mapValue(curSensorValue, sensorInputMin, sensorInputMax, 0, GRAPH_HEIGHT);
+    prevY = GRAPH_Y + GRAPH_HEIGHT - mapValue(curSensorValue, currentSensorConfig.sensorInputMin, currentSensorConfig.sensorInputMax, 0, GRAPH_HEIGHT);
 
     uint16_t color = RGB2BGR(curveColor[channel]); // 获取当前通道的曲线颜色
 
     for (int i = 1; i < currentPoints[channel]; i++) {
       int currentX = GRAPH_X + mapValue(i, 0, MAX_POINTS - 1, 0, GRAPH_WIDTH);
       curSensorValue = getSensorValue(channel, i);
-      int currentY = GRAPH_Y + GRAPH_HEIGHT - mapValue(curSensorValue, sensorInputMin, sensorInputMax, 0, GRAPH_HEIGHT);
+      int currentY = GRAPH_Y + GRAPH_HEIGHT - mapValue(curSensorValue, currentSensorConfig.sensorInputMin, currentSensorConfig.sensorInputMax, 0, GRAPH_HEIGHT);
 
       tft.drawLine(prevX, prevY, currentX, currentY, color); // 绘制线段
 
@@ -246,28 +253,32 @@ void drawValueLabels() {
   // 每隔 X_AXIS_TICK_SAMPLE_POINTS 个点绘制一次值标签
   int step = X_AXIS_TICK_SAMPLE_POINTS;
 
-  for (int channel = 0; channel < MAX_CHANNELS; channel++) {
-    for (int i = 0; i < currentPoints[channel]; i += step) {
-      float sensorValue = getSensorValue(channel, i); // 获取当前点的传感器值
+  for (int channel = 0; channel < currentSensorConfig.sensorCnt; channel++) {
+    // 仅当传感器数量为1时，才绘制刻度值标签，避免多条曲线时标签重叠
+    if (currentSensorConfig.sensorCnt == 1) {
+      for (int i = 0; i < currentPoints[channel]; i += step) {
+        float sensorValue = getSensorValue(channel, i); // 获取当前点的传感器值
 
-      int x = GRAPH_X + mapValue(i, 0, MAX_POINTS - 1, 0, GRAPH_WIDTH);
-      int y = GRAPH_Y + GRAPH_HEIGHT - mapValue(sensorValue, sensorInputMin, sensorInputMax, 0, GRAPH_HEIGHT);
+        int x = GRAPH_X + mapValue(i, 0, MAX_POINTS - 1, 0, GRAPH_WIDTH);
+        int y = GRAPH_Y + GRAPH_HEIGHT - mapValue(sensorValue, currentSensorConfig.sensorInputMin, currentSensorConfig.sensorInputMax, 0, GRAPH_HEIGHT);
 
-      // 1.着重当前点位置（用绿色像素点标记）
-      tft.drawPixel(x, y, RGB2BGR(TFT_PURPLE));
-      
-      // 2.显示当前点的值
-      // 避免文本超出屏幕边缘
-      int textX = x;
-      int textY = y;
-      moveAndLimitXY(textX, textY);
+        // 1.着重当前点位置（用绿色像素点标记）
+        tft.drawPixel(x, y, RGB2BGR(TFT_PURPLE));
+        
+        // 2.显示当前点的值
+        // 避免文本超出屏幕边缘
+        int textX = x;
+        int textY = y;
+        moveAndLimitXY(textX, textY);
 
-      tft.setCursor(textX, textY);
-      tft.setTextColor(RGB2BGR(TFT_CYAN), TFT_BLACK); // 设置文本颜色和背景色
-      if (sensorValue >= 100) {
-        tft.print(int(sensorValue)); // 如果值大于等于100，直接打印整数
-      } else {
-        tft.print(sensorValue, SENSOR_VALUE_DIGITS); // 显示一位小数
+        tft.setCursor(textX, textY);
+        tft.setTextColor(RGB2BGR(TFT_CYAN), TFT_BLACK); // 设置文本颜色和背景色
+        if (sensorValue >= 100) {
+          tft.print(int(sensorValue)); // 如果值大于等于100，直接打印整数
+        } else {
+          tft.print(sensorValue, currentSensorConfig.sensorPrecision);
+        }
+        // tft.print(sensorValue, currentSensorConfig.sensorPrecision); // 显示指定精度小数
       }
     }
 
@@ -276,7 +287,7 @@ void drawValueLabels() {
       int lastIndex = currentPoints[channel] - 1;
       float lastValue = getSensorValue(channel, lastIndex);
       int x = GRAPH_X + mapValue(lastIndex, 0, MAX_POINTS - 1, 0, GRAPH_WIDTH);
-      int y = GRAPH_Y + GRAPH_HEIGHT - mapValue(lastValue, sensorInputMin, sensorInputMax, 0, GRAPH_HEIGHT);
+      int y = GRAPH_Y + GRAPH_HEIGHT - mapValue(lastValue, currentSensorConfig.sensorInputMin, currentSensorConfig.sensorInputMax, 0, GRAPH_HEIGHT);
 
       // 调整位置避免覆盖
       int textX = x;
@@ -285,42 +296,15 @@ void drawValueLabels() {
 
       tft.setCursor(textX, textY); // 放置在点附近
       tft.setTextColor(RGB2BGR(TFT_MAGENTA), TFT_BLACK); // 最新点用不同颜色
-      if (lastValue >= 100) {
-        tft.print(int(lastValue)); // 如果值大于等于100，直接打印整数
-      } else {
-        tft.print(lastValue, SENSOR_VALUE_DIGITS); // 否则打印一位小数
-      }
+      // if (lastValue >= 100) {
+      //   tft.print(int(lastValue)); // 如果值大于等于100，直接打印整数
+      // } else {
+      //   tft.print(lastValue, currentSensorConfig.sensorPrecision);
+      // }
+      tft.print(lastValue, currentSensorConfig.sensorPrecision); // 显示指定精度小数
     }
   }
 }
-
-// /**
-//  * @brief 清除旧的内容，增加新的线段和值 (局部刷新)
-//  */
-// void removeOldAndAddNewCurve() {
-//   // 1.先找到上一个点的位置（因为这个函数只会在数组没满的时候调用，所以一定是顺序访问数组，不需要使用到循环）
-//   int lastPointIdx = currentPoints - 2;
-//   if (lastPointIdx < 0) {
-//     return;
-//   }
-
-//   int x = GRAPH_X + mapValue(lastPointIdx, 0, MAX_POINTS - 1, 0, GRAPH_WIDTH);
-//   int y = GRAPH_Y + GRAPH_HEIGHT - mapValue(sensorValues[lastPointIdx], sensorInputMin, sensorInputMax, 0, GRAPH_HEIGHT);
-//   moveAndLimitXY(x, y);
-
-//   // 2.清除上一个点的显示的值（直接矩形填充到右边尽头）
-//   tft.fillRect(x, y, BOARD_WIDTH - x, DIGITAL_HEIGHT, RGB2BGR(TFT_BLACK));
-
-//   // 3.填充清除的内容（刻度线、刻度值、线段），增加新的线段
-//   //  i.遍历所有刻度线，如果有覆盖则重新绘制
-//   reDrawTicks(x, y, BOARD_WIDTH - x, GRAPH_HEIGHT);
-
-//   //  ii.填充清除的线段 并 增加新的线段（因为值在最右边的时候不会超出边界，所以会遮挡住右边的线段）
-//   recoverAndAddNewCurve(lastPointIdx);
-
-//   //  iii.绘制标签（这里直接调用绘制所有标签，同时也能够绘制新的标签）
-//   drawValueLabels();
-// }
 
 /**
  * @brief 清除旧的内容，增加新的线段和值 (局部刷新)
@@ -384,10 +368,10 @@ void reDrawTicks(int sx, int sy, int w, int h) {
 void recoverAndAddNewCurve(int idx) {
   if (idx < 0) return;
 
-  for (int channel = 0; channel < MAX_CHANNELS; channel++) {
+  for (int channel = 0; channel < currentSensorConfig.sensorCnt; channel++) {
     // 1.先找到上一个点的标签/值的位置
     int x = GRAPH_X + mapValue(idx, 0, MAX_POINTS - 1, 0, GRAPH_WIDTH);
-    int y = GRAPH_Y + GRAPH_HEIGHT - mapValue(sensorValues[channel][idx], sensorInputMin, sensorInputMax, 0, GRAPH_HEIGHT);
+    int y = GRAPH_Y + GRAPH_HEIGHT - mapValue(sensorValues[channel][idx], currentSensorConfig.sensorInputMin, currentSensorConfig.sensorInputMax, 0, GRAPH_HEIGHT);
     moveAndLimitXY(x, y);
 
     // 2.找到被遮挡的起始点的下标
@@ -396,11 +380,11 @@ void recoverAndAddNewCurve(int idx) {
 
     // 3.绘制从 startIdx 开始的线段
     int prevX = GRAPH_X + mapValue(startIdx, 0, MAX_POINTS - 1, 0, GRAPH_WIDTH);
-    int prevY = GRAPH_Y + GRAPH_HEIGHT - mapValue(sensorValues[channel][startIdx], sensorInputMin, sensorInputMax, 0, GRAPH_HEIGHT);
+    int prevY = GRAPH_Y + GRAPH_HEIGHT - mapValue(sensorValues[channel][startIdx], currentSensorConfig.sensorInputMin, currentSensorConfig.sensorInputMax, 0, GRAPH_HEIGHT);
     uint16_t color = RGB2BGR(curveColor[channel]); // 获取当前通道的曲线颜色
     for (int i = startIdx + 1; i < currentPoints[channel]; i++) {
       int currentX = GRAPH_X + mapValue(i, 0, MAX_POINTS - 1, 0, GRAPH_WIDTH);
-      int currentY = GRAPH_Y + GRAPH_HEIGHT - mapValue(sensorValues[channel][i], sensorInputMin, sensorInputMax, 0, GRAPH_HEIGHT);
+      int currentY = GRAPH_Y + GRAPH_HEIGHT - mapValue(sensorValues[channel][i], currentSensorConfig.sensorInputMin, currentSensorConfig.sensorInputMax, 0, GRAPH_HEIGHT);
 
       tft.drawLine(prevX, prevY, currentX, currentY, color); // 绘制线段
 
@@ -481,7 +465,7 @@ uint16_t RGB2BGR(const uint16_t color) {
  */
 void moveAndLimitXY(int &x, int &y) {
   // x位置避免超出屏幕右侧
-  if (x + 4 * DIGITAL_WIDTH + 2 > BOARD_WIDTH) x = x - (x + 4 * DIGITAL_WIDTH + 2 - BOARD_WIDTH);
+  if (x + 5 * DIGITAL_WIDTH + 2 > BOARD_WIDTH) x = x - (x + 5 * DIGITAL_WIDTH + 2 - BOARD_WIDTH);
   x += 2; // 稍微偏移一下，避免遮挡曲线
 
   // y位置避免超出图表顶部和底部
@@ -518,8 +502,8 @@ int getDigitalWidth(int value) {
  */
 void updateAnalogInputRange(int amin, int amax) {
   // 更新模拟输入范围
-  analogInputMin = amin;
-  analogInputMax = amax;
+  currentSensorConfig.analogInputMin = amin;
+  currentSensorConfig.analogInputMax = amax;
 }
 
 /**
@@ -529,6 +513,6 @@ void updateAnalogInputRange(int amin, int amax) {
  */
 void updateSensorInputRange(float smin, float smax) {
   // 更新实际输入范围
-  sensorInputMin = smin;
-  sensorInputMax = smax;
+  currentSensorConfig.sensorInputMin = smin;
+  currentSensorConfig.sensorInputMax = smax;
 }

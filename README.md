@@ -1,0 +1,3 @@
+本项目是一个通过arduino控制的化学实验数据采集与显示系统，支持多种传感器输入，并通过TFT屏幕实时显示数据曲线。
+
+详细文档查看：https://periwinkle-guava-cdb.notion.site/21631f6e5cd380878da8c2a413c6a254
